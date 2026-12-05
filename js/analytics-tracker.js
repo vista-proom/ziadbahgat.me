@@ -165,9 +165,9 @@ export async function trackEvent(eventName, labelOverride = null) {
       } else if (eventName === 'linkedinPostClicks') {
         window.gtag('event', 'linkedin_post_click', { event_category: 'engagement' });
       } else if (eventName.startsWith('contact_')) {
-        window.gtag('event', 'contact_click', {
+        // Send each contact as its own separate GA4 event (e.g. contact_linkedin, contact_email, contact_phone)
+        window.gtag('event', eventName, {
           event_category: 'contact',
-          contact_channel: eventName.replace('contact_', ''),
           event_label: labelOverride || eventName
         });
       }

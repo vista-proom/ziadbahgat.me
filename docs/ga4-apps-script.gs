@@ -96,10 +96,12 @@ function doGet(e) {
   }
 
   try {
-    // 1. Realtime: active users by minutesAgo & by city/country
+    // 1. Realtime: active users by minutesAgo, city/country, devices, and events
     const rtMinutes = runGaRealtime(['minutesAgo'], ['activeUsers']);
     const rtGeoRows = runGaRealtime(['city', 'country'], ['activeUsers']);
     const rtDeviceRows = runGaRealtime(['deviceCategory'], ['activeUsers']);
+    const rtEventRows = runGaRealtime(['eventName'], ['eventCount']);
+    const rtTotalsRows = runGaRealtime([], ['screenPageViews', 'activeUsers']);
 
     const minuteBuckets = {};
     let active30 = 0;
@@ -129,9 +131,11 @@ function doGet(e) {
 
     // 2. Historical (Last 30 days)
     const totalsRows = runGaReport([], ['screenPageViews', 'activeUsers', 'sessions'], '30daysAgo', 'today');
-    const totalPageViews = totalsRows[0] ? totalsRows[0].mets[0] : 0;
-    const totalUsers = totalsRows[0] ? totalsRows[0].mets[1] : 0;
-    const totalSessions = totalsRows[0] ? totalsRows[0].mets[2] : 0;
+    const rtPageViews = rtTotalsRows[0] ? rtTotalsRows[0].mets[0] : 0;
+    const rtActiveUsers = rtTotalsRows[0] ? rtTotalsRows[0].mets[1] : active30;
+    const totalPageViews = Math.max(totalsRows[0] ? totalsRows[0].mets[0] : 0, rtPageViews);
+    const totalUsers = Math.max(totalsRows[0] ? totalsRows[0].mets[1] : 0, rtActiveUsers);
+    const totalSessions = Math.max(totalsRows[0] ? totalsRows[0].mets[2] : 0, rtActiveUsers);
 
     const dailyRows = runGaReport(['date'], ['screenPageViews', 'activeUsers'], '14daysAgo', 'today');
     const daily = {};
@@ -141,19 +145,32 @@ function doGet(e) {
       daily[iso] = { views: r.mets[0], users: r.mets[1] };
     });
 
-    const eventRows = runGaReport(['eventName'], ['eventCount'], '30daysAgo', 'today', 50);
+    const eventRows = runGaReport(['eventName'], ['eventCount'], '30daysAgo', 'today', 100);
     const events = {};
     eventRows.forEach(r => { events[r.dims[0]] = r.mets[0]; });
+    // Merge Realtime event counts immediately so new clicks show up within seconds
+    rtEventRows.forEach(r => {
+      const name = r.dims[0];
+      const cnt = r.mets[0] || 0;
+      events[name] = Math.max(events[name] || 0, cnt);
+    });
 
     let contactChannels = {};
+    Object.keys(events).forEach(evName => {
+      if (evName.startsWith('contact_') && evName !== 'contact_click') {
+        const ch = evName.replace('contact_', '');
+        contactChannels[ch] = events[evName];
+      }
+    });
     try {
       const chRows = runGaReport(['customEvent:contact_channel'], ['eventCount'], '30daysAgo', 'today', 30);
       chRows.forEach(r => {
         if (r.dims[0] && r.dims[0] !== '(not set)') {
-          contactChannels[r.dims[0]] = r.mets[0];
+          contactChannels[r.dims[0]] = Math.max(contactChannels[r.dims[0]] || 0, r.mets[0]);
         }
       });
     } catch (err) {}
+    const totalContactClicks = Object.values(contactChannels).reduce((sum, v) => sum + v, 0) || (events['contact_click'] || 0);
 
     const locRows = runGaReport(['city', 'country'], ['activeUsers', 'screenPageViews'], '30daysAgo', 'today', 25);
     const locations = {};
@@ -181,6 +198,9 @@ function doGet(e) {
     const devRows = runGaReport(['deviceCategory'], ['activeUsers'], '30daysAgo', 'today', 10);
     const devices = {};
     devRows.forEach(r => { devices[r.dims[0]] = r.mets[0]; });
+    rtDeviceRows.forEach(r => {
+      devices[r.dims[0]] = Math.max(devices[r.dims[0]] || 0, r.mets[0] || 0);
+    });
 
     const brRows = runGaReport(['browser'], ['activeUsers'], '30daysAgo', 'today', 10);
     const browsers = {};
@@ -210,10 +230,10 @@ function doGet(e) {
         activeUsers: totalUsers,
         sessions: totalSessions,
         cvDownloads: events['cv_download'] || 0,
-        contactClicks: events['contact_click'] || 0,
+        contactClicks: totalContactClicks,
         snapsViews: pages['/snaps/'] || pages['/snaps/index.html'] || 0,
         linkedinPostClicks: events['linkedin_post_click'] || 0,
-        countriesCount
+        countriesCount: Math.max(countriesCount, realtimePoints.filter(p => p.country !== 'Unknown').length)
       },
       events,
       contactChannels,

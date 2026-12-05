@@ -161,6 +161,7 @@ button {
 }
 
 .view { display: none; max-width: 800px; }
+#view-overview { max-width: none; }
 .view.active { display: block; }
 
 .view-header {
@@ -288,7 +289,7 @@ button {
 .realtime-map-wrap {
   position: relative;
   width: 100%;
-  height: 360px;
+  height: 440px;
 }
 #visitor-map {
   width: 100%;
