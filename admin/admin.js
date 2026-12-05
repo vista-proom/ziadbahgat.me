@@ -1036,8 +1036,8 @@ function renderVisitorMap(realtimeData) {
 
   if (!visitorMap) {
     visitorMap = L.map('visitor-map', { zoomControl: true, scrollWheelZoom: false }).setView([26.8, 30.8], 3);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 18
     }).addTo(visitorMap);
     visitorMarkersLayer = L.layerGroup().addTo(visitorMap);
@@ -1381,6 +1381,21 @@ document.getElementById('export-analytics-btn')?.addEventListener('click', () =>
   a.href = URL.createObjectURL(blob);
   a.download = `ziadbahgat-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
+});
+
+document.getElementById('reset-analytics-btn')?.addEventListener('click', async () => {
+  if (!confirm('Clear all analytics stats, realtime map sessions, and event logs? This cannot be undone.')) return;
+  try {
+    await Promise.all([
+      setDoc(doc(db, "analytics", "stats"), {}),
+      setDoc(doc(db, "analytics", "realtime"), {}),
+      setDoc(doc(db, "analytics", "events_log"), {})
+    ]);
+    await loadAnalyticsData();
+    alert('Analytics data cleared! You are starting fresh.');
+  } catch (e) {
+    alert('Failed to reset analytics: ' + e.message);
+  }
 });
 
 document.getElementById('refresh-analytics-btn')?.addEventListener('click', loadAnalyticsData);

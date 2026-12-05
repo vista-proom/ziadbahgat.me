@@ -295,6 +295,16 @@ button {
   background: #111317;
   z-index: 1;
 }
+#visitor-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) grayscale(35%);
+}
+#visitor-map .leaflet-control-attribution {
+  background: rgba(12, 12, 14, 0.75) !important;
+  color: #888 !important;
+}
+#visitor-map .leaflet-control-attribution a {
+  color: #aaa !important;
+}
 .realtime-overlay-card {
   position: absolute;
   left: 16px;

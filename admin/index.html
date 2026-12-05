@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="admin.js?v=13"></script>
+  <script type="module" src="admin.js?v=14"></script>
 </head>
 <body>
   <div id="login-screen" class="screen">
@@ -53,6 +53,7 @@
             <p style="color:var(--text-muted); font-size:13px; margin-top:4px;">Live visitor map, CV downloads, contact info clicks, and full traffic breakdown.</p>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="reset-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px; background:rgba(255,77,77,0.15); color:var(--danger); border:1px solid rgba(255,77,77,0.35);"><i class="fa-solid fa-trash"></i> Reset Data</button>
             <button id="export-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px; background:#222; color:#fff; border:1px solid var(--line);"><i class="fa-solid fa-download"></i> Export CSV</button>
             <button id="refresh-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px;"><i class="fa-solid fa-rotate-right"></i> Refresh Stats</button>
           </div>
