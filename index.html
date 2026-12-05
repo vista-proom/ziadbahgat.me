@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://www.googletagmanager.com https://www.google-analytics.com https://cdnjs.cloudflare.com https://www.instagram.com https://www.tiktok.com https://cdn.jsdelivr.net https://www.gstatic.com; script-src-elem 'self' 'unsafe-inline' blob: https://www.googletagmanager.com https://www.google-analytics.com https://cdnjs.cloudflare.com https://www.instagram.com https://www.tiktok.com https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https:; connect-src 'self' https://www.google-analytics.com https://firestore.googleapis.com https://firebase.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://www.googletagmanager.com https://*.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://www.instagram.com https://www.tiktok.com https://cdn.jsdelivr.net https://www.gstatic.com; script-src-elem 'self' 'unsafe-inline' blob: https://www.googletagmanager.com https://*.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://www.instagram.com https://www.tiktok.com https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.gstatic.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://firestore.googleapis.com https://firebase.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308080a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='30' fill='%23ff6b2b'%3EZB%3C/text%3E%3C/svg%3E">
   <!-- SEO & PERFORMANCE -->
   <title>Ziad Bahgat | Marketing Professional & Personal Brand Builder</title>
   <meta name="description" content="Ziad Bahgat — Marketing specialist, Enactus Vice Head of Marketing, and founder of AXIS. Based in Damanhur, Egypt. Open to corporate opportunities.">
@@ -24,20 +25,19 @@
   <!-- Preconnects & High Priority Connections -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="preconnect" href="https://www.google-analytics.com">
-  
-  <link rel="preload" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500&display=swap">
-  </noscript>
-  
-  <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  </noscript>
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500&display=swap">
+
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-Z0SX87VDFZ"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-Z0SX87VDFZ');
+  </script>
   <style>
     @font-face {
       font-display: swap;
@@ -85,6 +85,8 @@
     .d1{animation-delay:.06s} .d2{animation-delay:.16s} .d3{animation-delay:.26s}
     .d4{animation-delay:.38s} .d5{animation-delay:.50s} .d6{animation-delay:.62s}
     .d7{animation-delay:.74s} .d8{animation-delay:.86s}
+    /* Render above-the-fold hero and nav immediately so LCP is not delayed */
+    .hero .rise, nav.rise { opacity: 1; transform: none; animation: none; }
 
     /* ─── NAV ─── */
     nav {
@@ -566,10 +568,7 @@
     </div>
     <div class="photo-frame rise d3">
       <div class="photo-inner">
-        <picture>
-          <source srcset="photo.webp" type="image/webp">
-          <img src="photo.jpg" fetchpriority="high" loading="eager" width="178" height="237" alt="Ziad Bahgat - Marketer and HR Professional">
-        </picture>
+        <img src="photo.webp" fetchpriority="high" loading="eager" width="178" height="218" alt="Ziad Bahgat - Marketer and HR Professional">
       </div>
     </div>
   </section>
@@ -701,9 +700,15 @@
   <footer class="rise d8">
     <span class="foot-copy">Ziad Bahgat © <span id="year"></span></span>
     <div class="foot-socials">
-      <a href="https://www.linkedin.com/in/ziad-bahgat/" target="_blank" aria-label="Visit my LinkedIn profile"><i class="fa-brands fa-linkedin"></i></a>
-      <a href="https://www.instagram.com/ziadbahgatt" target="_blank" aria-label="Visit my Instagram profile"><i class="fa-brands fa-instagram"></i></a>
-      <a href="https://www.tiktok.com/@ziadbahgatt" target="_blank" aria-label="Visit my TikTok profile"><i class="fa-brands fa-tiktok"></i></a>
+      <a href="https://www.linkedin.com/in/ziad-bahgat/" target="_blank" rel="noopener noreferrer" aria-label="Visit my LinkedIn profile">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
+      </a>
+      <a href="https://www.instagram.com/ziadbahgatt" target="_blank" rel="noopener noreferrer" aria-label="Visit my Instagram profile">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
+      </a>
+      <a href="https://www.tiktok.com/@ziadbahgatt" target="_blank" rel="noopener noreferrer" aria-label="Visit my TikTok profile">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg>
+      </a>
     </div>
   </footer>
 

@@ -1,10 +1,13 @@
-import { auth, db } from '../js/firebase-config.js';
-import { 
-  signInWithEmailAndPassword, 
-  signOut, 
+import { app, db } from '../js/firebase-config.js';
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
   onAuthStateChanged,
   createUserWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const auth = getAuth(app);
 import { 
   doc, 
   getDoc, 
