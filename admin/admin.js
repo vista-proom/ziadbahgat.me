@@ -992,11 +992,12 @@ window.deleteTeam = async (id) => {
   renderTeam(teamSnap.docs.map(d => ({ id: d.id, ...d.data() })));
 };
 
-// --- ANALYTICS DASHBOARD ---
+// --- ANALYTICS DASHBOARD (GOOGLE ANALYTICS 4 VIA APPS SCRIPT) ---
 let visitorMap = null;
 let visitorMarkersLayer = null;
 let currentMapMode = 'active';
-let cachedAnalyticsState = null;
+let cachedGa4Data = null;
+let ga4BridgeUrl = '';
 
 function escHtml(str) {
   return String(str ?? '')
@@ -1030,7 +1031,7 @@ function renderShareRows(entries, emptyMsg, unit = 'visits') {
   }).join('');
 }
 
-function renderVisitorMap(realtimeData) {
+function renderVisitorMap(gaData) {
   const mapEl = document.getElementById('visitor-map');
   if (!mapEl || typeof L === 'undefined') return;
 
@@ -1046,59 +1047,23 @@ function renderVisitorMap(realtimeData) {
   setTimeout(() => visitorMap.invalidateSize(), 120);
   visitorMarkersLayer.clearLayers();
 
-  const now = Date.now();
-  const points = [];
-
-  if (currentMapMode === 'active') {
-    const sessions = Object.values((realtimeData && realtimeData.sessions) || {});
-    const grouped = new Map();
-    sessions.forEach(s => {
-      if (!s || (now - (s.lastSeen || 0)) > 30 * 60 * 1000) return;
-      if (typeof s.lat !== 'number' || typeof s.lng !== 'number') return;
-      const key = `${s.lat.toFixed(2)},${s.lng.toFixed(2)}`;
-      const existing = grouped.get(key) || {
-        lat: s.lat,
-        lng: s.lng,
-        city: s.city || 'Unknown',
-        country: s.country || 'Unknown',
-        count: 0,
-        devices: new Set(),
-        pages: new Set()
-      };
-      existing.count += 1;
-      if (s.device) existing.devices.add(s.device);
-      if (s.page) existing.pages.add(s.page);
-      grouped.set(key, existing);
-    });
-    grouped.forEach(v => points.push(v));
-  } else {
-    const cityCoords = Object.values((realtimeData && realtimeData.cityCoords) || {});
-    cityCoords.forEach(c => {
-      if (c && typeof c.lat === 'number' && typeof c.lng === 'number') {
-        points.push({
-          lat: c.lat,
-          lng: c.lng,
-          city: c.city || 'Unknown',
-          country: c.country || 'Unknown',
-          count: c.count || 1
-        });
-      }
-    });
-  }
+  const isActive = currentMapMode === 'active';
+  const rawPoints = isActive
+    ? ((gaData && gaData.realtime && gaData.realtime.points) || [])
+    : ((gaData && gaData.allCityPoints) || []);
 
   const bounds = [];
-  points.forEach(pt => {
-    const radius = Math.min(20, 7 + Math.sqrt(pt.count) * 3);
-    const isActive = currentMapMode === 'active';
+  rawPoints.forEach(pt => {
+    if (!pt || typeof pt.lat !== 'number' || typeof pt.lng !== 'number') return;
+    const radius = Math.min(20, 7 + Math.sqrt(pt.count || 1) * 3);
     const marker = L.circleMarker([pt.lat, pt.lng], {
       radius,
       color: isActive ? '#3b9eff' : '#C8FF00',
       weight: 2,
       fillColor: isActive ? '#1a73e8' : '#C8FF00',
-      fillOpacity: 0.75
+      fillOpacity: 0.78
     });
-    const extra = pt.devices ? `<br><span style="color:#666;">${Array.from(pt.devices).join(', ')} &middot; ${Array.from(pt.pages).join(', ')}</span>` : '';
-    marker.bindPopup(`<strong>${escHtml(pt.city)}, ${escHtml(pt.country)}</strong><br>${pt.count} ${isActive ? 'active user(s)' : 'recorded visit(s)'}${extra}`);
+    marker.bindPopup(`<strong>${escHtml(pt.city)}, ${escHtml(pt.country)}</strong><br>${pt.count} ${isActive ? 'active user(s)' : 'user(s) (30d)'}`);
     marker.addTo(visitorMarkersLayer);
     bounds.push([pt.lat, pt.lng]);
   });
@@ -1110,34 +1075,30 @@ function renderVisitorMap(realtimeData) {
   }
 }
 
-function renderRealtimeWidget(realtimeData) {
+function renderRealtimeWidget(gaData) {
   const active30El = document.getElementById('rt-active-30');
   const active5El = document.getElementById('rt-active-5');
   const barsEl = document.getElementById('rt-minute-bars');
   const updatedEl = document.getElementById('rt-last-updated');
   if (!active30El || !active5El || !barsEl) return;
 
-  const now = Date.now();
-  const sessions = Object.values((realtimeData && realtimeData.sessions) || {});
-  const active30 = sessions.filter(s => s && (now - (s.lastSeen || 0)) <= 30 * 60 * 1000).length;
-  const active5 = sessions.filter(s => s && (now - (s.lastSeen || 0)) <= 5 * 60 * 1000).length;
-
-  active30El.textContent = active30.toLocaleString();
-  active5El.textContent = active5.toLocaleString();
+  const rt = (gaData && gaData.realtime) || {};
+  active30El.textContent = (rt.active30 || 0).toLocaleString();
+  active5El.textContent = (rt.active5 || 0).toLocaleString();
   if (updatedEl) {
-    updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+    updatedEl.textContent = `GA4 Live · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
   }
 
-  const buckets = (realtimeData && realtimeData.minuteBuckets) || {};
+  const buckets = rt.minuteBuckets || {};
   const counts = [];
-  for (let i = 29; i >= 0; i--) {
-    const key = new Date(now - i * 60000).toISOString().slice(0, 16);
-    counts.push({ key, val: buckets[key] || 0 });
+  // minutesAgo: 29 (oldest) down to 0 (now)
+  for (let m = 29; m >= 0; m--) {
+    counts.push({ minsAgo: m, val: buckets[m] || buckets[String(m)] || 0 });
   }
   const maxVal = Math.max(1, ...counts.map(c => c.val));
   barsEl.innerHTML = counts.map(c => {
-    const h = c.val > 0 ? Math.max(12, Math.round((c.val / maxVal) * 100)) : 4;
-    return `<div class="rt-minute-bar ${c.val > 0 ? 'has-val' : ''}" style="height:${h}%;" title="${c.key.slice(11)} UTC: ${c.val} visit(s)"></div>`;
+    const h = c.val > 0 ? Math.max(14, Math.round((c.val / maxVal) * 100)) : 4;
+    return `<div class="rt-minute-bar ${c.val > 0 ? 'has-val' : ''}" style="height:${h}%;" title="${c.minsAgo}m ago: ${c.val} active user(s)"></div>`;
   }).join('');
 }
 
@@ -1156,22 +1117,19 @@ function renderDailyTrend(dailyMap) {
       key,
       label: key.slice(5),
       views: entry.views || 0,
-      cv: entry.cvDownloads || 0,
-      contact: entry.contactClicks || 0
+      users: entry.users || 0
     });
   }
 
-  const maxVal = Math.max(1, ...days.flatMap(d => [d.views, d.cv, d.contact]));
+  const maxVal = Math.max(1, ...days.flatMap(d => [d.views, d.users]));
   chartEl.innerHTML = days.map(d => {
     const hV = d.views ? Math.max(6, Math.round((d.views / maxVal) * 100)) : 2;
-    const hC = d.cv ? Math.max(6, Math.round((d.cv / maxVal) * 100)) : 2;
-    const hK = d.contact ? Math.max(6, Math.round((d.contact / maxVal) * 100)) : 2;
+    const hU = d.users ? Math.max(6, Math.round((d.users / maxVal) * 100)) : 2;
     return `
-      <div class="trend-day" title="${d.key}: ${d.views} views, ${d.cv} CV downloads, ${d.contact} contact clicks">
+      <div class="trend-day" title="${d.key}: ${d.views} views, ${d.users} users">
         <div class="trend-bars">
           <div class="trend-bar" style="height:${hV}%; background:var(--pop);"></div>
-          <div class="trend-bar" style="height:${hC}%; background:#00FF66;"></div>
-          <div class="trend-bar" style="height:${hK}%; background:#00E5FF;"></div>
+          <div class="trend-bar" style="height:${hU}%; background:#00E5FF;"></div>
         </div>
         <span class="trend-date">${d.label}</span>
       </div>
@@ -1179,7 +1137,7 @@ function renderDailyTrend(dailyMap) {
   }).join('');
 }
 
-function renderTechGrid(data) {
+function renderTechGrid(gaData) {
   const grid = document.getElementById('report-tech-grid');
   if (!grid) return;
 
@@ -1192,71 +1150,35 @@ function renderTechGrid(data) {
   };
 
   grid.innerHTML =
-    makeCol('Devices', data.devices) +
-    makeCol('Browsers', data.browsers) +
-    makeCol('Operating Systems', data.os);
+    makeCol('Devices', gaData.devices) +
+    makeCol('Browsers', gaData.browsers) +
+    makeCol('Operating Systems', gaData.os);
 }
 
-function renderEventsLog(eventsData) {
+function renderGa4EventsTable(gaData) {
   const tbody = document.getElementById('report-events-body');
   if (!tbody) return;
 
-  const list = Object.values(eventsData || {})
-    .filter(e => e && e.ts)
-    .sort((a, b) => b.ts - a.ts)
-    .slice(0, 25);
-
-  if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No recent events recorded yet.</td></tr>`;
+  const entries = Object.entries((gaData && gaData.events) || {}).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No GA4 events recorded in the last 30 days.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = list.map(ev => {
-    const timeStr = new Date(ev.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const loc = ev.city && ev.city !== 'Unknown' ? `${ev.city}, ${ev.country}` : (ev.country || 'Unknown');
-    return `
-      <tr>
-        <td style="font-size:12px; color:var(--text-muted); white-space:nowrap;">${escHtml(timeStr)}</td>
-        <td><strong>${escHtml(ev.label || ev.type)}</strong></td>
-        <td>${escHtml(loc)}</td>
-        <td style="font-size:12px;">${escHtml(ev.device || '-')} / ${escHtml(ev.browser || '-')}</td>
-        <td style="font-size:12px;">${escHtml(ev.referrer || 'Direct')}</td>
-      </tr>
-    `;
-  }).join('');
-}
-
-async function pruneOldRealtimeAndEvents(realtimeData, eventsData) {
-  const now = Date.now();
-  try {
-    if (realtimeData && realtimeData.sessions) {
-      const stale = {};
-      Object.entries(realtimeData.sessions).forEach(([sid, s]) => {
-        if (!s || (now - (s.lastSeen || 0)) > 24 * 60 * 60 * 1000) {
-          stale[`sessions.${sid}`] = deleteField();
-        }
-      });
-      if (Object.keys(stale).length) {
-        await updateDoc(doc(db, "analytics", "realtime"), stale);
-      }
-    }
-    if (eventsData) {
-      const keys = Object.entries(eventsData)
-        .filter(([, v]) => v && v.ts)
-        .sort((a, b) => b[1].ts - a[1].ts)
-        .slice(60)
-        .map(([k]) => k);
-      if (keys.length) {
-        const updates = {};
-        keys.forEach(k => { updates[k] = deleteField(); });
-        await updateDoc(doc(db, "analytics", "events_log"), updates);
-      }
-    }
-  } catch {}
+  tbody.innerHTML = entries.map(([name, count]) => `
+    <tr>
+      <td style="font-size:12px; color:var(--text-muted);">Last 30d</td>
+      <td><strong>${escHtml(name)}</strong></td>
+      <td>${count.toLocaleString()} events</td>
+      <td style="font-size:12px;">GA4 Property</td>
+      <td style="font-size:12px;">G-Z0SX87VDFZ</td>
+    </tr>
+  `).join('');
 }
 
 async function loadAnalyticsData() {
   const pageViewsEl = document.getElementById('stat-page-views');
+  const viewsSubEl = document.getElementById('stat-views-sub');
   const cvDownloadsEl = document.getElementById('stat-cv-downloads');
   const cvRateEl = document.getElementById('stat-cv-rate');
   const contactClicksEl = document.getElementById('stat-contact-clicks');
@@ -1264,138 +1186,172 @@ async function loadAnalyticsData() {
   const linkedinClicksEl = document.getElementById('stat-linkedin-clicks');
   const countriesCountEl = document.getElementById('stat-countries-count');
   const tbody = document.getElementById('analytics-breakdown-body');
+  const connectCard = document.getElementById('ga4-connect-card');
+  const statusBadge = document.getElementById('ga4-status-badge');
+  const urlInput = document.getElementById('ga4-bridge-url-input');
 
   if (!pageViewsEl || !tbody) return;
 
   try {
-    const [statsDoc, rtDoc, evDoc] = await Promise.all([
-      getDoc(doc(db, "analytics", "stats")),
-      getDoc(doc(db, "analytics", "realtime")),
-      getDoc(doc(db, "analytics", "events_log"))
-    ]);
+    if (!ga4BridgeUrl) {
+      const cfgDoc = await getDoc(doc(db, "analytics", "ga4_config"));
+      if (cfgDoc.exists() && cfgDoc.data().bridgeUrl) {
+        ga4BridgeUrl = cfgDoc.data().bridgeUrl;
+      }
+    }
 
-    const data = statsDoc.exists() ? statsDoc.data() : {};
-    const realtimeData = rtDoc.exists() ? rtDoc.data() : {};
-    const eventsData = evDoc.exists() ? evDoc.data() : {};
-    cachedAnalyticsState = { data, realtimeData, eventsData };
+    if (urlInput && ga4BridgeUrl && !urlInput.value) {
+      urlInput.value = ga4BridgeUrl;
+    }
 
-    const pageViews = data.pageViews || 0;
-    const cvDownloads = data.cvDownloads || 0;
-    const snapsViews = data.snapsViews || 0;
-    const totalContactClicks = data.totalContactClicks || 0;
-    const linkedinClicks = data.linkedinPostClicks || 0;
-    const countriesCount = Object.keys(data.countries || {}).filter(k => k !== 'Unknown').length;
+    if (!ga4BridgeUrl) {
+      if (connectCard) connectCard.style.display = 'flex';
+      if (statusBadge) {
+        statusBadge.textContent = 'Not Connected';
+        statusBadge.style.background = 'rgba(255,77,77,0.2)';
+        statusBadge.style.color = '#ff6b6b';
+      }
+      renderVisitorMap(null);
+      renderRealtimeWidget(null);
+      renderDailyTrend({});
+      tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--text-muted);">Paste your Google Apps Script Web App URL above to load live Google Analytics 4 data.</td></tr>`;
+      return;
+    }
+
+    if (statusBadge) {
+      statusBadge.textContent = 'Connected (GA4)';
+      statusBadge.style.background = 'rgba(0,255,102,0.2)';
+      statusBadge.style.color = '#00FF66';
+    }
+
+    const user = auth.currentUser;
+    if (!user) return;
+    const idToken = await user.getIdToken();
+    const res = await fetch(`${ga4BridgeUrl}?idToken=${encodeURIComponent(idToken)}`);
+    const gaData = await res.json();
+
+    if (gaData.error) {
+      throw new Error(gaData.error);
+    }
+
+    cachedGa4Data = gaData;
+    const kpis = gaData.kpis || {};
+    const pageViews = kpis.pageViews || 0;
+    const cvDownloads = kpis.cvDownloads || 0;
 
     pageViewsEl.textContent = pageViews.toLocaleString();
+    if (viewsSubEl) {
+      viewsSubEl.textContent = `${(kpis.activeUsers || 0).toLocaleString()} users · ${(kpis.sessions || 0).toLocaleString()} sessions`;
+    }
     cvDownloadsEl.textContent = cvDownloads.toLocaleString();
     if (cvRateEl) {
       const rate = pageViews > 0 ? ((cvDownloads / pageViews) * 100).toFixed(1) : '0.0';
       cvRateEl.textContent = `${rate}% of views`;
     }
-    contactClicksEl.textContent = totalContactClicks.toLocaleString();
-    snapsViewsEl.textContent = snapsViews.toLocaleString();
-    if (linkedinClicksEl) linkedinClicksEl.textContent = linkedinClicks.toLocaleString();
-    if (countriesCountEl) countriesCountEl.textContent = countriesCount.toLocaleString();
+    contactClicksEl.textContent = (kpis.contactClicks || 0).toLocaleString();
+    snapsViewsEl.textContent = (kpis.snapsViews || 0).toLocaleString();
+    if (linkedinClicksEl) linkedinClicksEl.textContent = (kpis.linkedinPostClicks || 0).toLocaleString();
+    if (countriesCountEl) countriesCountEl.textContent = (kpis.countriesCount || 0).toLocaleString();
 
-    const items = [];
-    Object.keys(data).forEach(k => {
-      if (k.startsWith('contact_') || k === 'cvDownloads' || k === 'snapsViews' || k === 'linkedinPostClicks') {
-        items.push([k, data[k] || 0]);
-      }
+    const breakdownItems = [];
+    if (cvDownloads) breakdownItems.push(['📄 CV Downloads (cv_download)', cvDownloads]);
+    if (kpis.linkedinPostClicks) breakdownItems.push(['💼 LinkedIn Posts Read', kpis.linkedinPostClicks]);
+    Object.entries(gaData.contactChannels || {}).forEach(([ch, cnt]) => {
+      breakdownItems.push([`🔗 Contact: ${ch.replace(/_/g, ' ').toUpperCase()}`, cnt]);
     });
-    items.sort((a, b) => b[1] - a[1]);
+    if (kpis.contactClicks && !Object.keys(gaData.contactChannels || {}).length) {
+      breakdownItems.push(['🔗 Contact Link Clicks (contact_click)', kpis.contactClicks]);
+    }
+    breakdownItems.sort((a, b) => b[1] - a[1]);
+    tbody.innerHTML = renderShareRows(breakdownItems, 'No CV downloads or contact clicks recorded in GA4 yet.', 'clicks');
 
-    const labeledItems = items.map(([k, count]) => {
-      let label = k;
-      if (k === 'cvDownloads') label = '📄 CV Downloads';
-      else if (k === 'snapsViews') label = '🎬 Snaps Feed Views';
-      else if (k === 'linkedinPostClicks') label = '💼 LinkedIn Posts Read';
-      else label = '🔗 Contact: ' + k.replace('contact_', '').replace(/_/g, ' ').toUpperCase();
-      return [label, count];
-    });
-    tbody.innerHTML = renderShareRows(labeledItems, 'No interaction events recorded yet. Visit your live site to generate data!', 'clicks');
+    renderRealtimeWidget(gaData);
+    renderVisitorMap(gaData);
+    renderDailyTrend(gaData.daily || {});
 
-    renderRealtimeWidget(realtimeData);
-    renderVisitorMap(realtimeData);
-    renderDailyTrend(data.daily || {});
-
-    const locationEntries = Object.entries(data.cities || data.countries || {}).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const locEntries = Object.entries(gaData.locations || {}).sort((a, b) => b[1] - a[1]).slice(0, 15);
     const locBody = document.getElementById('report-locations-body');
-    if (locBody) locBody.innerHTML = renderShareRows(locationEntries, 'No location data recorded yet.');
+    if (locBody) locBody.innerHTML = renderShareRows(locEntries, 'No location data in GA4 yet.', 'users');
 
-    const refEntries = Object.entries(data.referrers || {}).sort((a, b) => b[1] - a[1]);
+    const refEntries = Object.entries(gaData.referrers || {}).sort((a, b) => b[1] - a[1]);
     const refBody = document.getElementById('report-referrers-body');
-    if (refBody) refBody.innerHTML = renderShareRows(refEntries, 'No traffic source data recorded yet.');
+    if (refBody) refBody.innerHTML = renderShareRows(refEntries, 'No traffic sources in GA4 yet.', 'sessions');
 
-    renderTechGrid(data);
+    renderTechGrid(gaData);
 
-    const pageEntries = Object.entries(data.pages || {})
-      .map(([k, v]) => [k === 'snaps' ? '/snaps/ (Snaps Feed)' : '/ (Portfolio Home)', v])
-      .sort((a, b) => b[1] - a[1]);
+    const pageEntries = Object.entries(gaData.pages || {}).sort((a, b) => b[1] - a[1]);
     const pagesBody = document.getElementById('report-pages-body');
-    if (pagesBody) pagesBody.innerHTML = renderShareRows(pageEntries, 'No page breakdown recorded yet.', 'views');
+    if (pagesBody) pagesBody.innerHTML = renderShareRows(pageEntries, 'No page data in GA4 yet.', 'views');
 
-    renderEventsLog(eventsData);
-    pruneOldRealtimeAndEvents(realtimeData, eventsData);
+    renderGa4EventsTable(gaData);
   } catch (e) {
-    console.warn("Analytics fetch error:", e);
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--danger);">Failed to load analytics: ${escHtml(e.message)}</td></tr>`;
+    console.warn("GA4 fetch error:", e);
+    if (connectCard) connectCard.style.display = 'flex';
+    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--danger);">Failed to load GA4 data: ${escHtml(e.message)}</td></tr>`;
   }
 }
+
+document.getElementById('ga4-config-toggle-btn')?.addEventListener('click', () => {
+  const card = document.getElementById('ga4-connect-card');
+  if (card) card.style.display = card.style.display === 'none' ? 'flex' : 'none';
+});
+
+document.getElementById('save-ga4-bridge-btn')?.addEventListener('click', async () => {
+  const input = document.getElementById('ga4-bridge-url-input');
+  const url = (input?.value || '').trim();
+  if (!url.startsWith('https://script.google.com/')) {
+    alert('Please enter a valid Google Apps Script Web App URL starting with https://script.google.com/');
+    return;
+  }
+  try {
+    await setDoc(doc(db, "analytics", "ga4_config"), { bridgeUrl: url, updatedAt: Date.now() }, { merge: true });
+    ga4BridgeUrl = url;
+    const card = document.getElementById('ga4-connect-card');
+    if (card) card.style.display = 'none';
+    await loadAnalyticsData();
+  } catch (e) {
+    alert('Failed to save GA4 Bridge URL: ' + e.message);
+  }
+});
 
 document.querySelectorAll('.map-mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.map-mode-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentMapMode = btn.dataset.mapMode || 'active';
-    if (cachedAnalyticsState) {
-      renderVisitorMap(cachedAnalyticsState.realtimeData);
+    if (cachedGa4Data) {
+      renderVisitorMap(cachedGa4Data);
     }
   });
 });
 
 document.getElementById('export-analytics-btn')?.addEventListener('click', () => {
-  if (!cachedAnalyticsState) return;
-  const { data } = cachedAnalyticsState;
+  if (!cachedGa4Data) return;
+  const g = cachedGa4Data;
+  const k = g.kpis || {};
   const lines = ['Section,Key,Value'];
-  lines.push(`KPI,Total Page Views,${data.pageViews || 0}`);
-  lines.push(`KPI,CV Downloads,${data.cvDownloads || 0}`);
-  lines.push(`KPI,Contact Info Clicks,${data.totalContactClicks || 0}`);
-  lines.push(`KPI,Snaps Feed Views,${data.snapsViews || 0}`);
-  lines.push(`KPI,LinkedIn Post Clicks,${data.linkedinPostClicks || 0}`);
-  Object.keys(data).filter(k => k.startsWith('contact_')).forEach(k => {
-    lines.push(`Contact Clicks,"${k.replace('contact_', '')}",${data[k] || 0}`);
-  });
-  Object.entries(data.cities || {}).forEach(([k, v]) => lines.push(`City,"${k.replace(/"/g, '""')}",${v}`));
-  Object.entries(data.referrers || {}).forEach(([k, v]) => lines.push(`Referrer,"${k.replace(/"/g, '""')}",${v}`));
-  Object.entries(data.devices || {}).forEach(([k, v]) => lines.push(`Device,"${k}",${v}`));
-  Object.entries(data.browsers || {}).forEach(([k, v]) => lines.push(`Browser,"${k}",${v}`));
-  Object.entries(data.daily || {}).sort().forEach(([d, v]) => {
+  lines.push(`KPI,Total Page Views (30d),${k.pageViews || 0}`);
+  lines.push(`KPI,Active Users (30d),${k.activeUsers || 0}`);
+  lines.push(`KPI,Sessions (30d),${k.sessions || 0}`);
+  lines.push(`KPI,CV Downloads,${k.cvDownloads || 0}`);
+  lines.push(`KPI,Contact Clicks,${k.contactClicks || 0}`);
+  lines.push(`KPI,Snaps Views,${k.snapsViews || 0}`);
+  Object.entries(g.contactChannels || {}).forEach(([ch, v]) => lines.push(`Contact Channel,"${ch}",${v}`));
+  Object.entries(g.locations || {}).forEach(([loc, v]) => lines.push(`Location,"${loc.replace(/"/g, '""')}",${v}`));
+  Object.entries(g.referrers || {}).forEach(([ref, v]) => lines.push(`Referrer,"${ref.replace(/"/g, '""')}",${v}`));
+  Object.entries(g.devices || {}).forEach(([d, v]) => lines.push(`Device,"${d}",${v}`));
+  Object.entries(g.browsers || {}).forEach(([b, v]) => lines.push(`Browser,"${b}",${v}`));
+  Object.entries(g.pages || {}).forEach(([p, v]) => lines.push(`Page,"${p}",${v}`));
+  Object.entries(g.daily || {}).sort().forEach(([d, v]) => {
     lines.push(`Daily Views,${d},${v.views || 0}`);
-    lines.push(`Daily CV Downloads,${d},${v.cvDownloads || 0}`);
-    lines.push(`Daily Contact Clicks,${d},${v.contactClicks || 0}`);
+    lines.push(`Daily Users,${d},${v.users || 0}`);
   });
 
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `ziadbahgat-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `ziadbahgat-ga4-report-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
-});
-
-document.getElementById('reset-analytics-btn')?.addEventListener('click', async () => {
-  if (!confirm('Clear all analytics stats, realtime map sessions, and event logs? This cannot be undone.')) return;
-  try {
-    await Promise.all([
-      setDoc(doc(db, "analytics", "stats"), {}),
-      setDoc(doc(db, "analytics", "realtime"), {}),
-      setDoc(doc(db, "analytics", "events_log"), {})
-    ]);
-    await loadAnalyticsData();
-    alert('Analytics data cleared! You are starting fresh.');
-  } catch (e) {
-    alert('Failed to reset analytics: ' + e.message);
-  }
 });
 
 document.getElementById('refresh-analytics-btn')?.addEventListener('click', loadAnalyticsData);
@@ -1403,7 +1359,7 @@ document.getElementById('refresh-analytics-btn')?.addEventListener('click', load
 // Auto-refresh Overview every 20s while visible
 setInterval(() => {
   const overview = document.getElementById('view-overview');
-  if (overview && overview.classList.contains('active') && document.visibilityState === 'visible') {
+  if (overview && overview.classList.contains('active') && document.visibilityState === 'visible' && ga4BridgeUrl) {
     loadAnalyticsData();
   }
 }, 20000);

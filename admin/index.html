@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Panel | Ziad Bahgat</title>
-  <link rel="stylesheet" href="admin.css?v=15">
+  <link rel="stylesheet" href="admin.css?v=16">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="admin.js?v=15"></script>
+  <script type="module" src="admin.js?v=16"></script>
 </head>
 <body>
   <div id="login-screen" class="screen">
@@ -49,13 +49,26 @@
       <div id="view-overview" class="view active">
         <div class="view-header">
           <div>
-            <h2>Analytics &amp; Realtime Report</h2>
-            <p style="color:var(--text-muted); font-size:13px; margin-top:4px;">Live visitor map, CV downloads, contact info clicks, and full traffic breakdown.</p>
+            <h2>Google Analytics 4 — Realtime &amp; Full Report</h2>
+            <p id="ga4-subtitle" style="color:var(--text-muted); font-size:13px; margin-top:4px;">Live data directly from your Google Analytics 4 property (<code>G-Z0SX87VDFZ</code>).</p>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button id="reset-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px; background:rgba(255,77,77,0.15); color:var(--danger); border:1px solid rgba(255,77,77,0.35);"><i class="fa-solid fa-trash"></i> Reset Data</button>
+            <button id="ga4-config-toggle-btn" class="add-btn" style="padding:8px 14px; font-size:12px; background:#222; color:#fff; border:1px solid var(--line);"><i class="fa-solid fa-plug"></i> GA4 Bridge</button>
             <button id="export-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px; background:#222; color:#fff; border:1px solid var(--line);"><i class="fa-solid fa-download"></i> Export CSV</button>
             <button id="refresh-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px;"><i class="fa-solid fa-rotate-right"></i> Refresh Stats</button>
+          </div>
+        </div>
+
+        <!-- GA4 APPS SCRIPT CONNECTION CARD -->
+        <div id="ga4-connect-card" class="upload-card" style="display:none; border-color:rgba(200,255,0,0.35); margin-bottom:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h3>Connect Google Analytics 4 Bridge</h3>
+            <span id="ga4-status-badge" class="badge" style="font-size:11px;">Not Connected</span>
+          </div>
+          <p class="help-text" style="color:var(--text-muted); font-size:13px;">Paste your Google Apps Script Web App URL (<code>https://script.google.com/macros/s/.../exec</code>) to pull live GA4 Realtime, Map, CV Downloads, and Contact Clicks directly into this dashboard.</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <input type="url" id="ga4-bridge-url-input" placeholder="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec" style="flex:1; min-width:260px;">
+            <button id="save-ga4-bridge-btn" class="add-btn" style="padding:10px 18px;">Save &amp; Connect GA4</button>
           </div>
         </div>
 
@@ -98,8 +111,9 @@
         <!-- TOP KPI CARDS -->
         <div class="analytics-grid">
           <div class="stat-card">
-            <div class="stat-label">Total Page Views</div>
+            <div class="stat-label">Total Page Views (30d)</div>
             <div id="stat-page-views" class="stat-value" style="color:var(--pop);">0</div>
+            <div id="stat-views-sub" class="stat-sub">0 users &middot; 0 sessions</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">CV Downloads</div>
