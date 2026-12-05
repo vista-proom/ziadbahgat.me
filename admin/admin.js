@@ -1400,3 +1400,11 @@ document.getElementById('reset-analytics-btn')?.addEventListener('click', async 
 
 document.getElementById('refresh-analytics-btn')?.addEventListener('click', loadAnalyticsData);
 
+// Auto-refresh Overview every 20s while visible
+setInterval(() => {
+  const overview = document.getElementById('view-overview');
+  if (overview && overview.classList.contains('active') && document.visibilityState === 'visible') {
+    loadAnalyticsData();
+  }
+}, 20000);
+
