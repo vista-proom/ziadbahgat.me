@@ -157,6 +157,23 @@ async function logRecentEvent(type, label) {
 }
 
 export async function trackEvent(eventName, labelOverride = null) {
+  // Also send to Google Analytics 4 (gtag.js) if loaded
+  try {
+    if (typeof window.gtag === 'function') {
+      if (eventName === 'cvDownloads') {
+        window.gtag('event', 'cv_download', { event_category: 'engagement', event_label: 'CV PDF' });
+      } else if (eventName === 'linkedinPostClicks') {
+        window.gtag('event', 'linkedin_post_click', { event_category: 'engagement' });
+      } else if (eventName.startsWith('contact_')) {
+        window.gtag('event', 'contact_click', {
+          event_category: 'contact',
+          contact_channel: eventName.replace('contact_', ''),
+          event_label: labelOverride || eventName
+        });
+      }
+    }
+  } catch {}
+
   try {
     const dateKey = getDateKey();
     const payload = { [eventName]: increment(1) };
