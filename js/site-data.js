@@ -1,15 +1,7 @@
 import { db } from './firebase-config.js';
-import { collection, doc, getDoc, getDocs, setDoc, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { trackEvent, trackPageView } from './analytics-tracker.js';
 
-// --- ANALYTICS TRACKING HELPER ---
-async function trackEvent(eventName) {
-  try {
-    const statsRef = doc(db, "analytics", "stats");
-    await setDoc(statsRef, { [eventName]: increment(1) }, { merge: true });
-  } catch (e) {
-    console.warn("Track event error:", e);
-  }
-}
 window.trackEvent = trackEvent;
 
 // Global Delegated Click Tracker (100% Reliable Tracking)
@@ -20,16 +12,16 @@ document.addEventListener('click', (e) => {
   if (target.id === 'download-cv-btn') {
     const href = target.getAttribute('href');
     if (href && href !== 'javascript:void(0)') {
-      trackEvent('cvDownloads');
+      trackEvent('cvDownloads', 'Downloaded CV');
     }
   } else if (target.classList.contains('c-card')) {
     const labelEl = target.querySelector('.c-type');
-    const label = labelEl ? labelEl.textContent : 'link';
+    const label = labelEl ? labelEl.textContent.trim() : 'link';
     const cleanLabel = label.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    trackEvent('contact_' + cleanLabel);
+    trackEvent('contact_' + cleanLabel, `Contact: ${label}`);
     trackEvent('totalContactClicks');
   } else if (target.classList.contains('post-link')) {
-    trackEvent('linkedinPostClicks');
+    trackEvent('linkedinPostClicks', 'Clicked LinkedIn Post');
   }
 });
 
@@ -42,8 +34,8 @@ function setSkeleton(selector) {
 }
 
 async function fetchSiteData() {
-  // Track Page View
-  trackEvent('pageViews');
+  // Track Page View + Visitor Geo/Device/Realtime Session
+  trackPageView('home');
 
   setSkeleton('#posts-container');
   setSkeleton('#life-container');

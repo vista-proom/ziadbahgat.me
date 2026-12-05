@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="admin.css">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script type="module" src="admin.js?v=12"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="admin.js?v=13"></script>
 </head>
 <body>
   <div id="login-screen" class="screen">
@@ -46,46 +48,177 @@
 
       <div id="view-overview" class="view active">
         <div class="view-header">
-          <h2>Analytics & Traffic Overview</h2>
-          <button id="refresh-analytics-btn" class="add-btn" style="padding:6px 14px; font-size:12px;"><i class="fa-solid fa-rotate-right"></i> Refresh Stats</button>
-        </div>
-        <p style="color:var(--text-muted); font-size:13px; margin-bottom:24px;">Real-time 100% free visitor traffic, CV download metrics, and contact engagement.</p>
-        
-        <div class="analytics-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:16px; margin-bottom:30px;">
-          <div class="stat-card" style="background:var(--panel-bg); padding:20px; border-radius:10px; border:1px solid var(--line);">
-            <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">Total Page Views</div>
-            <div id="stat-page-views" style="font-size:32px; font-weight:800; color:var(--pop); margin-top:8px;">0</div>
+          <div>
+            <h2>Analytics &amp; Realtime Report</h2>
+            <p style="color:var(--text-muted); font-size:13px; margin-top:4px;">Live visitor map, CV downloads, contact info clicks, and full traffic breakdown.</p>
           </div>
-          
-          <div class="stat-card" style="background:var(--panel-bg); padding:20px; border-radius:10px; border:1px solid var(--line);">
-            <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">CV Downloads</div>
-            <div id="stat-cv-downloads" style="font-size:32px; font-weight:800; color:#00FF66; margin-top:8px;">0</div>
-          </div>
-
-          <div class="stat-card" style="background:var(--panel-bg); padding:20px; border-radius:10px; border:1px solid var(--line);">
-            <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">Contact Clicks</div>
-            <div id="stat-contact-clicks" style="font-size:32px; font-weight:800; color:#00E5FF; margin-top:8px;">0</div>
-          </div>
-
-          <div class="stat-card" style="background:var(--panel-bg); padding:20px; border-radius:10px; border:1px solid var(--line);">
-            <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">Snaps Feed Views</div>
-            <div id="stat-snaps-views" style="font-size:32px; font-weight:800; color:#FF0055; margin-top:8px;">0</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="export-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px; background:#222; color:#fff; border:1px solid var(--line);"><i class="fa-solid fa-download"></i> Export CSV</button>
+            <button id="refresh-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px;"><i class="fa-solid fa-rotate-right"></i> Refresh Stats</button>
           </div>
         </div>
 
-        <div class="upload-card">
-          <h3>Engagement Breakdown</h3>
-          <p class="help-text" style="color:var(--text-muted); font-size:12px; margin-bottom:12px;">See what links visitors are using the most to contact you.</p>
+        <!-- REALTIME MAP + ACTIVE USERS OVERLAY (GA4-STYLE) -->
+        <div class="realtime-panel">
+          <div class="realtime-header">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="live-dot"></span>
+              <strong style="font-family:'Syne',sans-serif; font-size:15px;">Realtime Overview</strong>
+              <span id="rt-last-updated" style="font-size:12px; color:var(--text-muted);"></span>
+            </div>
+            <div class="map-mode-toggle">
+              <button type="button" class="map-mode-btn active" data-map-mode="active">Active (30m)</button>
+              <button type="button" class="map-mode-btn" data-map-mode="all">All Recorded Cities</button>
+            </div>
+          </div>
+
+          <div class="realtime-map-wrap">
+            <div id="visitor-map"></div>
+            <div class="realtime-overlay-card">
+              <div class="rt-metrics-row">
+                <div>
+                  <div class="rt-label">ACTIVE USERS IN LAST 30 MIN</div>
+                  <div id="rt-active-30" class="rt-big-num">0</div>
+                </div>
+                <div>
+                  <div class="rt-label">LAST 5 MINUTES</div>
+                  <div id="rt-active-5" class="rt-big-num" style="color:#00E5FF;">0</div>
+                </div>
+              </div>
+              <div class="rt-label" style="margin-top:12px;">ACTIVE USERS / VISITS PER MINUTE</div>
+              <div id="rt-minute-bars" class="rt-minute-bars"></div>
+              <div class="rt-minute-axis">
+                <span>-30m</span><span>-20m</span><span>-10m</span><span>now</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP KPI CARDS -->
+        <div class="analytics-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Page Views</div>
+            <div id="stat-page-views" class="stat-value" style="color:var(--pop);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">CV Downloads</div>
+            <div id="stat-cv-downloads" class="stat-value" style="color:#00FF66;">0</div>
+            <div id="stat-cv-rate" class="stat-sub">0% conversion</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Contact Info Clicks</div>
+            <div id="stat-contact-clicks" class="stat-value" style="color:#00E5FF;">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Snaps Feed Views</div>
+            <div id="stat-snaps-views" class="stat-value" style="color:#FF4D8D;">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">LinkedIn Post Clicks</div>
+            <div id="stat-linkedin-clicks" class="stat-value" style="color:#FFB800;">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Countries Reached</div>
+            <div id="stat-countries-count" class="stat-value" style="color:#B388FF;">0</div>
+          </div>
+        </div>
+
+        <!-- CONTACT INFO & ENGAGEMENT BREAKDOWN -->
+        <div class="upload-card" style="margin-bottom:24px;">
+          <h3>Contact Info &amp; Engagement Breakdown</h3>
+          <p class="help-text" style="color:var(--text-muted); font-size:12px; margin-bottom:12px;">Exact clicks on your CV download button, each contact channel (Phone, Email, LinkedIn, Instagram, TikTok), and posts.</p>
           <table class="data-table">
             <thead>
               <tr>
-                <th>Channel / Link</th>
+                <th>Channel / Action</th>
                 <th>Total Clicks</th>
-                <th>Popularity Share</th>
+                <th>Share</th>
               </tr>
             </thead>
             <tbody id="analytics-breakdown-body">
               <tr><td colspan="3" style="text-align:center; color:var(--text-muted);">Loading analytics data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- DAILY TRAFFIC TREND (LAST 14 DAYS) -->
+        <div class="upload-card" style="margin-bottom:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <div>
+              <h3>Traffic &amp; Downloads Trend (Last 14 Days)</h3>
+              <p class="help-text" style="color:var(--text-muted); font-size:12px;">Daily page views, CV downloads, and contact clicks.</p>
+            </div>
+            <div class="trend-legend">
+              <span><i style="background:var(--pop);"></i> Views</span>
+              <span><i style="background:#00FF66;"></i> CV Downloads</span>
+              <span><i style="background:#00E5FF;"></i> Contact Clicks</span>
+            </div>
+          </div>
+          <div id="daily-trend-chart" class="daily-trend-chart"></div>
+        </div>
+
+        <!-- FULL REPORT 2-COLUMN BREAKDOWNS -->
+        <div class="report-two-col">
+          <div class="upload-card">
+            <h3>Top Countries &amp; Cities</h3>
+            <table class="data-table">
+              <thead>
+                <tr><th>Location</th><th>Visits</th><th>Share</th></tr>
+              </thead>
+              <tbody id="report-locations-body">
+                <tr><td colspan="3" style="text-align:center; color:var(--text-muted);">No location data yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="upload-card">
+            <h3>Traffic Sources / Referrers</h3>
+            <table class="data-table">
+              <thead>
+                <tr><th>Source</th><th>Visits</th><th>Share</th></tr>
+              </thead>
+              <tbody id="report-referrers-body">
+                <tr><td colspan="3" style="text-align:center; color:var(--text-muted);">No referrer data yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="upload-card">
+            <h3>Devices, Browsers &amp; OS</h3>
+            <div id="report-tech-grid" class="tech-grid">
+              <p style="color:var(--text-muted); font-size:13px;">No device data yet.</p>
+            </div>
+          </div>
+
+          <div class="upload-card">
+            <h3>Pages Breakdown</h3>
+            <table class="data-table">
+              <thead>
+                <tr><th>Page</th><th>Views</th><th>Share</th></tr>
+              </thead>
+              <tbody id="report-pages-body">
+                <tr><td colspan="3" style="text-align:center; color:var(--text-muted);">No page data yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- RECENT LIVE EVENTS LOG -->
+        <div class="upload-card" style="margin-top:24px;">
+          <h3>Recent Live Activity Log</h3>
+          <p class="help-text" style="color:var(--text-muted); font-size:12px; margin-bottom:12px;">Latest visitor sessions, CV downloads, and contact link clicks.</p>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Location</th>
+                <th>Device / Browser</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="report-events-body">
+              <tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No recent events yet.</td></tr>
             </tbody>
           </table>
         </div>

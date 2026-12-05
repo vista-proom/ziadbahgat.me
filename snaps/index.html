@@ -258,7 +258,8 @@
 
 <script type="module">
   import { db } from '../js/firebase-config.js';
-  import { collection, getDocs, doc, setDoc, increment, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { trackPageView } from '../js/analytics-tracker.js';
 
   document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -267,9 +268,7 @@
   });
 
   document.addEventListener("DOMContentLoaded", async () => {
-    try {
-      await setDoc(doc(db, "analytics", "stats"), { snapsViews: increment(1) }, { merge: true });
-    } catch (e) {}
+    trackPageView('snaps');
 
     const container = document.getElementById('snaps-container');
     container.innerHTML = '<div style="opacity:0.5; animation: pulse 1.5s infinite; text-align:center;">Loading snaps...</div>';
