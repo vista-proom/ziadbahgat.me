@@ -55,7 +55,7 @@ input, select, textarea {
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--white);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 select option {
   background-color: #161616 !important;
@@ -73,7 +73,7 @@ input:focus, select:focus, textarea:focus {
 
 button {
   cursor: pointer;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 600;
   border: none;
   transition: all 0.2s;
