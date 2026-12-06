@@ -1187,10 +1187,12 @@ async function loadAnalyticsData() {
   const countriesCountEl = document.getElementById('stat-countries-count');
   const tbody = document.getElementById('analytics-breakdown-body');
   const connectCard = document.getElementById('ga4-connect-card');
+  const errorBanner = document.getElementById('ga4-error-banner');
   const statusBadge = document.getElementById('ga4-status-badge');
   const urlInput = document.getElementById('ga4-bridge-url-input');
 
   if (!pageViewsEl || !tbody) return;
+  if (errorBanner) { errorBanner.style.display = 'none'; errorBanner.textContent = ''; }
 
   try {
     if (!ga4BridgeUrl) {
@@ -1286,6 +1288,10 @@ async function loadAnalyticsData() {
     renderGa4EventsTable(gaData);
   } catch (e) {
     console.warn("GA4 fetch error:", e);
+    if (errorBanner) {
+      errorBanner.textContent = `GA4 Bridge Error: ${e.message}`;
+      errorBanner.style.display = 'block';
+    }
     if (connectCard) connectCard.style.display = 'flex';
     tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--danger);">Failed to load GA4 data: ${escHtml(e.message)}</td></tr>`;
   }

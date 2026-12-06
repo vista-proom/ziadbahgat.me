@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="admin.js?v=16"></script>
+  <script type="module" src="admin.js?v=17"></script>
 </head>
 <body>
   <div id="login-screen" class="screen">
@@ -58,6 +58,9 @@
             <button id="refresh-analytics-btn" class="add-btn" style="padding:8px 14px; font-size:12px;"><i class="fa-solid fa-rotate-right"></i> Refresh Stats</button>
           </div>
         </div>
+
+        <!-- GA4 ERROR BANNER -->
+        <div id="ga4-error-banner" style="display:none; background:rgba(255,77,77,0.14); border:1px solid rgba(255,77,77,0.45); color:#ff8080; padding:12px 16px; border-radius:8px; margin-bottom:16px; font-size:13px;"></div>
 
         <!-- GA4 APPS SCRIPT CONNECTION CARD -->
         <div id="ga4-connect-card" class="upload-card" style="display:none; border-color:rgba(200,255,0,0.35); margin-bottom:20px;">
