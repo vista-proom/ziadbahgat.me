@@ -1229,12 +1229,83 @@ async function loadAnalyticsData() {
     const user = auth.currentUser;
     if (!user) return;
     const idToken = await user.getIdToken();
-    const res = await fetch(`${ga4BridgeUrl}?idToken=${encodeURIComponent(idToken)}`);
-    const gaData = await res.json();
 
-    if (gaData.error) {
-      throw new Error(gaData.error);
+    // Fetch GA4 (via Apps Script) and Firestore fallback in parallel so 24-48h GA4 batch delay never leaves dashboard empty
+    const [gaRes, statsDoc, rtDoc] = await Promise.all([
+      fetch(`${ga4BridgeUrl}?idToken=${encodeURIComponent(idToken)}`).then(r => r.json()),
+      getDoc(doc(db, "analytics", "stats")),
+      getDoc(doc(db, "analytics", "realtime"))
+    ]);
+
+    if (gaRes.error) {
+      throw new Error(gaRes.error);
     }
+
+    const fsStats = statsDoc.exists() ? statsDoc.data() : {};
+    const fsRt = rtDoc.exists() ? rtDoc.data() : {};
+
+    // Merge helper: pick whichever source has the higher count for each key
+    const mergeMaps = (a = {}, b = {}) => {
+      const out = { ...a };
+      Object.entries(b).forEach(([k, v]) => {
+        if (typeof v === 'number') out[k] = Math.max(out[k] || 0, v);
+      });
+      return out;
+    };
+
+    const fsContactChannels = {};
+    Object.keys(fsStats).forEach(k => {
+      if (k.startsWith('contact_')) fsContactChannels[k.replace('contact_', '')] = fsStats[k] || 0;
+    });
+
+    const gaKpis = gaRes.kpis || {};
+    const mergedChannels = mergeMaps(gaRes.contactChannels, fsContactChannels);
+    const mergedContactClicks = Math.max(
+      gaKpis.contactClicks || 0,
+      fsStats.totalContactClicks || 0,
+      Object.values(mergedChannels).reduce((s, v) => s + v, 0)
+    );
+
+    const fsDaily = {};
+    Object.entries(fsStats.daily || {}).forEach(([d, v]) => {
+      fsDaily[d] = { views: v.views || 0, users: v.views || 0 };
+    });
+    const mergedDaily = { ...fsDaily };
+    Object.entries(gaRes.daily || {}).forEach(([d, v]) => {
+      const prev = mergedDaily[d] || { views: 0, users: 0 };
+      mergedDaily[d] = {
+        views: Math.max(prev.views, v.views || 0),
+        users: Math.max(prev.users, v.users || 0)
+      };
+    });
+
+    const fsCityPoints = Object.values(fsRt.cityCoords || {}).map(c => ({
+      city: c.city, country: c.country, count: c.count || 1, lat: c.lat, lng: c.lng
+    }));
+    const mergedAllCities = (gaRes.allCityPoints && gaRes.allCityPoints.length) ? gaRes.allCityPoints : fsCityPoints;
+
+    const gaData = {
+      ...gaRes,
+      kpis: {
+        pageViews: Math.max(gaKpis.pageViews || 0, fsStats.pageViews || 0),
+        activeUsers: Math.max(gaKpis.activeUsers || 0, (gaRes.realtime && gaRes.realtime.active30) || 0, fsStats.pageViews ? 1 : 0),
+        sessions: Math.max(gaKpis.sessions || 0, fsStats.pageViews || 0),
+        cvDownloads: Math.max(gaKpis.cvDownloads || 0, fsStats.cvDownloads || 0),
+        contactClicks: mergedContactClicks,
+        snapsViews: Math.max(gaKpis.snapsViews || 0, fsStats.snapsViews || 0),
+        linkedinPostClicks: Math.max(gaKpis.linkedinPostClicks || 0, fsStats.linkedinPostClicks || 0),
+        countriesCount: Math.max(gaKpis.countriesCount || 0, Object.keys(fsStats.countries || {}).filter(k => k !== 'Unknown').length)
+      },
+      contactChannels: mergedChannels,
+      daily: mergedDaily,
+      locations: mergeMaps(gaRes.locations, fsStats.cities || fsStats.countries),
+      allCityPoints: mergedAllCities,
+      referrers: mergeMaps(gaRes.referrers, fsStats.referrers),
+      devices: mergeMaps(gaRes.devices, fsStats.devices),
+      browsers: mergeMaps(gaRes.browsers, fsStats.browsers),
+      os: mergeMaps(gaRes.os, fsStats.os),
+      pages: mergeMaps(gaRes.pages, fsStats.pages)
+    };
 
     cachedGa4Data = gaData;
     const kpis = gaData.kpis || {};
